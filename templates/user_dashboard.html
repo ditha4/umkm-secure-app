@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Katalog, Voucher & Pickup | Dapur Indika UMKM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-stone-50 min-h-screen font-sans text-slate-800">
+  <!-- Header -->
+  <header class="bg-white border-b border-stone-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg font-bold text-rose-950">Dapur Indika & Toko Kue</h1>
+        <p class="text-xs text-slate-500">
+          Halo, <strong>{{ session.full_name }}</strong> •
+          Role: <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">{{ session.role }}</span> •
+          Kategori:
+          <span class="px-2.5 py-0.5 rounded-full font-bold {{ 'bg-indigo-100 text-indigo-800' if user_tier == 'Member' else 'bg-slate-200 text-slate-700' }}">
+            {{ user_tier }}
+          </span>
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="{{ url_for('admin_dashboard') }}" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold border border-amber-300">
+          Uji Akses /admin (RBAC Test)
+        </a>
+        <a href="{{ url_for('logout') }}" class="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">
+          Keluar
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-8">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="p-3.5 rounded-xl text-sm {{ 'bg-red-50 text-red-700 border border-red-200' if category == 'danger' else ('bg-amber-50 text-amber-800 border border-amber-200' if category == 'warning' else 'bg-emerald-50 text-emerald-700 border border-emerald-200') }}">
+            {{ msg }}
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- 1. STATUS KATEGORI (REGULER / MEMBER) & KLAIM VOUCHER DISKON -->
+    <section class="bg-white rounded-3xl border border-stone-200 p-6 shadow-sm space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-rose-700">Program Loyalitas & Promo</span>
+          <h2 class="text-xl font-bold text-slate-900 mt-0.5">Klaim Voucher Diskon (Reguler & Member)</h2>
+          <p class="text-xs text-slate-500 mt-1">Status akun Anda saat ini: <strong>{{ user_tier }}</strong>. Beralih kategori untuk menguji klaim voucher khusus Member.</p>
+        </div>
+        <form action="{{ url_for('toggle_user_tier') }}" method="POST" class="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl">
+          <button type="submit" name="tier" value="Reguler"
+                  class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition {{ 'bg-white text-slate-900 shadow' if user_tier == 'Reguler' else 'text-slate-500' }}">
+            Kategori Reguler
+          </button>
+          <button type="submit" name="tier" value="Member"
+                  class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition {{ 'bg-indigo-600 text-white shadow' if user_tier == 'Member' else 'text-slate-500' }}">
+            Kategori Member ★
+          </button>
+        </form>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {% for v in all_vouchers %}
+        {% set is_claimed = v.code in claimed_codes %}
+        {% set locked = (v.target_tier == 'Member' and user_tier != 'Member') %}
+        <div class="rounded-2xl border p-4 flex flex-col justify-between {{ 'border-indigo-200 bg-indigo-50/40' if v.target_tier == 'Member' else 'border-amber-200 bg-amber-50/40' }}">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {{ 'bg-indigo-600 text-white' if v.target_tier == 'Member' else 'bg-amber-500 text-white' }}">
+                {{ 'Khusus Member' if v.target_tier == 'Member' else 'Reguler & Member' }}
+              </span>
+              <span class="font-mono text-xs font-bold text-slate-700">{{ v.code }}</span>
+            </div>
+            <h3 class="font-bold text-sm text-slate-900">{{ v.title }}</h3>
+            <p class="text-xs text-slate-600 mt-1">{{ v.description }}</p>
+          </div>
+          <form action="{{ url_for('claim_voucher') }}" method="POST" class="mt-4">
+            <input type="hidden" name="voucher_code" value="{{ v.code }}">
+            {% if is_claimed %}
+              <button type="button" disabled class="w-full py-2 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold cursor-default">
+                ✓ Sudah Diklaim
+              </button>
+            {% elif locked %}
+              <button type="submit" class="w-full py-2 rounded-xl bg-slate-200 text-slate-500 text-xs font-semibold">
+                🔒 Khusus Member
+              </button>
+            {% else %}
+              <button type="submit" class="w-full py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold transition">
+                Klaim Voucher
+              </button>
+            {% endif %}
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- 2. SOROTAN: TERLARIS, RATING TERTINGGI & PAKET BUNDLING -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <!-- Makanan & Minuman Terlaris -->
+      <div class="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-bold text-base text-slate-900">🔥 Menu Terlaris / Rekomendasi</h3>
+          <a href="{{ url_for('user_dashboard', filter='Terlaris') }}" class="text-xs text-rose-700 font-semibold">Lihat Semua</a>
+        </div>
+        <div class="space-y-3">
+          {% for item in bestsellers %}
+          <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-rose-50/50 border border-rose-100">
+            <div>
+              <p class="font-bold text-xs text-slate-900">{{ item.name }}</p>
+              <p class="text-[11px] text-slate-500">Terjual {{ item.sold_count }}+ • ★ {{ item.rating }}</p>
+              <p class="text-xs font-bold text-rose-800 mt-0.5">Rp {{ "{:,}".format(item.price).replace(",", ".") }}</p>
+            </div>
+            <button type="button" onclick="selectProduct('{{ item.id }}', '{{ item.name }}', {{ item.price }})"
+                    class="px-3 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-semibold">
+              Pesan
+            </button>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Rating Tertinggi -->
+      <div class="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-bold text-base text-slate-900">⭐ Rating Tertinggi</h3>
+          <a href="{{ url_for('user_dashboard', filter='Rating Tertinggi') }}" class="text-xs text-rose-700 font-semibold">Lihat Semua</a>
+        </div>
+        <div class="space-y-3">
+          {% for item in top_rated %}
+          <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-amber-50/50 border border-amber-100">
+            <div>
+              <p class="font-bold text-xs text-slate-900">{{ item.name }}</p>
+              <p class="text-[11px] text-amber-700 font-semibold">Rating ★ {{ item.rating }} / 5.0</p>
+              <p class="text-xs font-bold text-slate-800 mt-0.5">Rp {{ "{:,}".format(item.price).replace(",", ".") }}</p>
+            </div>
+            <button type="button" onclick="selectProduct('{{ item.id }}', '{{ item.name }}', {{ item.price }})"
+                    class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold">
+              Pesan
+            </button>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Paket Bundling Hemat -->
+      <div class="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-bold text-base text-slate-900">🎁 Paket Bundling Hemat</h3>
+          <a href="{{ url_for('user_dashboard', filter='Paket Bundling') }}" class="text-xs text-rose-700 font-semibold">Lihat Semua</a>
+        </div>
+        <div class="space-y-3">
+          {% for item in bundlings %}
+          <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100">
+            <div>
+              <p class="font-bold text-xs text-slate-900">{{ item.name }}</p>
+              <p class="text-[11px] text-emerald-700">Paket Hemat • ★ {{ item.rating }}</p>
+              <p class="text-xs font-bold text-emerald-800 mt-0.5">Rp {{ "{:,}".format(item.price).replace(",", ".") }}</p>
+            </div>
+            <button type="button" onclick="selectProduct('{{ item.id }}', '{{ item.name }}', {{ item.price }})"
+                    class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold">
+              Pilih
+            </button>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. KATALOG LENGKAP DENGAN FILTER -->
+    <section>
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Katalog Menu & Paket Bundling</h2>
+          <p class="text-sm text-slate-500">Pilih menu favorit Anda untuk melanjutkan ke checkout dan pembayaran.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          {% for f_cat in ['Semua', 'Terlaris', 'Rating Tertinggi', 'Paket Bundling', 'Kue & Roti', 'Minuman'] %}
+            <a href="{{ url_for('user_dashboard', filter=f_cat) }}"
+               class="px-3.5 py-1.5 rounded-full text-xs font-semibold {{ 'bg-rose-800 text-white' if active_filter == f_cat else 'bg-white border border-slate-200 text-slate-700' }}">
+              {{ f_cat }}
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {% for p in products %}
+        <div class="bg-white rounded-2xl border border-stone-200 overflow-hidden shadow-sm flex flex-col">
+          <div class="relative">
+            <img src="{{ p.image_url }}" alt="{{ p.name }}" class="w-full h-44 object-cover">
+            <div class="absolute top-2.5 left-2.5 flex gap-1.5">
+              {% if p.is_bestseller %}
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white shadow">Terlaris</span>
+              {% endif %}
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/95 text-amber-700 shadow">★ {{ p.rating }}</span>
+            </div>
+          </div>
+          <div class="p-4 flex-1 flex flex-col justify-between">
+            <div>
+              <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700">{{ p.category }}</span>
+              <h3 class="font-bold text-base text-slate-900 mt-2">{{ p.name }}</h3>
+              <p class="text-xs text-slate-500 mt-1">{{ p.description }}</p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div>
+                <p class="text-rose-800 font-bold text-base">Rp {{ "{:,}".format(p.price).replace(",", ".") }}</p>
+                <span class="text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Stok {{ p.stock }} • Terjual {{ p.sold_count }}</span>
+              </div>
+              <button type="button" onclick="selectProduct('{{ p.id }}', '{{ p.name }}', {{ p.price }})"
+                      class="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold">
+                + Pesan
+              </button>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- 4. CHECKOUT, MEDIA PEMBAYARAN & STATUS PICKUP / DELIVERY -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Form Konfirmasi Pesanan & Media Pembayaran -->
+      <section id="orderFormSection" class="lg:col-span-6 bg-white p-6 rounded-3xl border border-stone-200 shadow-sm space-y-4">
+        <div class="border-b border-slate-100 pb-3">
+          <h3 class="text-lg font-bold text-slate-900">Konfirmasi Pesanan & Pembayaran</h3>
+          <p class="text-xs text-slate-500">Pilih layanan (Dine-In Pickup / Delivery), gunakan voucher yang sudah diklaim, dan pilih media pembayaran.</p>
+        </div>
+
+        <form id="checkoutForm" action="{{ url_for('create_order') }}" method="POST" class="space-y-4">
+          <!-- Pilihan Layanan -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">1. Metode Layanan</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="cursor-pointer border rounded-xl p-3 flex items-center gap-2 bg-emerald-50/50 border-emerald-300">
+                <input type="radio" name="delivery_type" value="Dine-In (Pickup Counter)" checked onchange="toggleAddressField(false)">
+                <div>
+                  <p class="text-xs font-bold text-slate-900">Dine-In (Pickup)</p>
+                  <p class="text-[11px] text-slate-500">Ambil di counter outlet</p>
+                </div>
+              </label>
+              <label class="cursor-pointer border rounded-xl p-3 flex items-center gap-2 border-slate-200">
+                <input type="radio" name="delivery_type" value="Delivery (Diantar Kurir)" onchange="toggleAddressField(true)">
+                <div>
+                  <p class="text-xs font-bold text-slate-900">Delivery</p>
+                  <p class="text-[11px] text-slate-500">Diantar ke alamat Anda</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Input Alamat Pengiriman (Muncul saat Delivery dipilih) -->
+          <div id="deliveryAddressBox" class="hidden">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Alamat Lengkap Pengiriman (Untuk Kurir & Admin)</label>
+            <input type="text" name="delivery_address" value="{{ user_info.address if user_info else '' }}"
+                   placeholder="Contoh: Jl. Veteran No. 12, Purwakarta"
+                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+          </div>
+
+          <!-- Produk & Jumlah -->
+          <div class="grid grid-cols-3 gap-3">
+            <div class="col-span-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1">2. Produk / Paket</label>
+              <select id="orderProductSelect" name="product_id" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
+                {% for p in products %}
+                  <option value="{{ p.id }}">{{ p.name }} — Rp {{ "{:,}".format(p.price).replace(",", ".") }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Jumlah</label>
+              <input type="number" name="qty" value="1" min="1" max="20" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+            </div>
+          </div>
+
+          <!-- Voucher yang Sudah Diklaim -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">3. Pakai Kode Voucher (Yang Sudah Diklaim)</label>
+            <select name="voucher_code" class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-amber-50/40 text-xs font-semibold">
+              <option value="-">-- Pilih Voucher yang Sudah Diklaim --</option>
+              {% for cv in claimed_vouchers %}
+                <option value="{{ cv.code }}">{{ cv.code }} — Potongan Rp {{ "{:,}".format(cv.discount_amount).replace(",", ".") }} (Min. Rp {{ "{:,}".format(cv.min_spend).replace(",", ".") }})</option>
+              {% endfor %}
+            </select>
+            {% if not claimed_vouchers %}
+              <p class="text-[11px] text-slate-500 mt-1">Belum ada voucher diklaim. Silakan klaim voucher pada bagian atas halaman.</p>
+            {% endif %}
+          </div>
+
+          <!-- Berbagai Media Pembayaran (Seperti Referensi) -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">4. Pilih Media Pembayaran</label>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+              {% for pm, desc in [
+                ('QRIS', 'Scan / Simpan QR'),
+                ('GoPay', 'Aplikasi Gojek'),
+                ('ShopeePay', 'Dompet Shopee'),
+                ('OVO', 'Aplikasi OVO'),
+                ('DANA', 'Aplikasi DANA'),
+                ('blu by BCA Digital', 'Transfer Instan')
+              ] %}
+              <label class="cursor-pointer border border-slate-200 hover:border-rose-400 rounded-xl p-2.5 flex items-start gap-2 bg-white">
+                <input type="radio" name="payment_method" value="{{ pm }}" {{ 'checked' if pm == 'QRIS' }} class="mt-0.5">
+                <div>
+                  <p class="font-bold text-slate-900">{{ pm }}</p>
+                  <p class="text-[10px] text-slate-500">{{ desc }}</p>
+                </div>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+
+          <button type="button" onclick="openPaymentModal()"
+                  class="w-full py-3 rounded-xl bg-rose-800 hover:bg-rose-900 text-white font-bold text-sm shadow">
+            Lanjutkan Pembayaran
+          </button>
+        </form>
+      </section>
+
+      <!-- Status Pickup (Dine-In) & Riwayat Pesanan -->
+      <section class="lg:col-span-6 space-y-5">
+        {% if my_orders %}
+        {% set latest = my_orders[0] %}
+        <!-- Kartu Status Pickup seperti Referensi -->
+        <div class="bg-emerald-50/70 border border-emerald-200 rounded-3xl p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-3 py-1 rounded-full bg-white text-emerald-800 text-xs font-bold border border-emerald-200">
+              {{ 'Tiket Pickup Dine-In' if 'Dine-In' in latest.delivery_type else 'Status Pengiriman Kurir' }}
+            </span>
+            <span class="text-xs text-slate-600 font-semibold">Perkiraan: <strong>{{ latest.pickup_estimate }}</strong></span>
+          </div>
+
+          <!-- Stepper Status -->
+          <div class="grid grid-cols-3 gap-2 text-center my-4 bg-white p-3.5 rounded-2xl border border-emerald-100">
+            <div>
+              <div class="w-8 h-8 mx-auto rounded-full flex items-center justify-center text-xs font-bold {{ 'bg-amber-600 text-white' if latest.status == 'Sedang Diproses' else 'bg-emerald-600 text-white' }}">1</div>
+              <p class="text-[11px] font-bold mt-1 text-slate-800">Sedang Diproses</p>
+            </div>
+            <div>
+              <div class="w-8 h-8 mx-auto rounded-full flex items-center justify-center text-xs font-bold {{ 'bg-amber-600 text-white' if latest.status in ['Siap Di-Pickup', 'Diantar Kurir'] else ('bg-emerald-600 text-white' if latest.status == 'Selesai' else 'bg-slate-200 text-slate-500') }}">2</div>
+              <p class="text-[11px] font-bold mt-1 text-slate-800">{{ 'Siap Di-Pickup' if 'Dine-In' in latest.delivery_type else 'Diantar Kurir' }}</p>
+            </div>
+            <div>
+              <div class="w-8 h-8 mx-auto rounded-full flex items-center justify-center text-xs font-bold {{ 'bg-emerald-600 text-white' if latest.status == 'Selesai' else 'bg-slate-200 text-slate-500' }}">3</div>
+              <p class="text-[11px] font-bold mt-1 text-slate-800">Pesanan Selesai</p>
+            </div>
+          </div>
+
+          <div class="text-center py-2">
+            <p class="text-xs text-slate-500 uppercase tracking-wider font-semibold">Nomor Order</p>
+            <p class="text-4xl font-extrabold text-slate-900 mt-0.5">{{ latest.queue_number }}</p>
+            <p class="text-xs text-slate-600 mt-1">{{ latest.delivery_type }} • {{ latest.delivery_address }}</p>
+          </div>
+
+          <!-- Rincian Transaksi -->
+          <div class="mt-4 bg-white rounded-2xl p-4 border border-stone-200 text-xs space-y-1.5">
+            <div class="flex justify-between text-slate-500">
+              <span>Detail Pesanan ({{ latest.order_code }})</span>
+              <span>{{ latest.created_at }}</span>
+            </div>
+            <div class="flex justify-between font-bold text-slate-900">
+              <span>{{ latest.qty }}x {{ latest.product_name }}</span>
+              <span>Rp {{ "{:,}".format(latest.total_price).replace(",", ".") }}</span>
+            </div>
+            <div class="flex justify-between text-slate-500 pt-1 border-t border-slate-100">
+              <span>Metode Pembayaran: <strong>{{ latest.payment_method }}</strong></span>
+              <span>ID: {{ latest.transaction_id }}</span>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Riwayat Semua Pesanan User -->
+        <div class="bg-white p-5 rounded-3xl border border-stone-200 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Riwayat Transaksi Anda</h3>
+          <div class="space-y-2.5">
+            {% for o in my_orders %}
+            <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+              <div>
+                <span class="font-bold text-rose-700">#{{ o.queue_number }} ({{ o.order_code }})</span>
+                <p class="font-semibold text-slate-900">{{ o.product_name }} × {{ o.qty }}</p>
+                <p class="text-slate-500">{{ o.delivery_type }} • Bayar: {{ o.payment_method }}</p>
+              </div>
+              <div class="text-right">
+                <p class="font-bold text-slate-900">Rp {{ "{:,}".format(o.total_price).replace(",", ".") }}</p>
+                <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700">{{ o.status }}</span>
+              </div>
+            </div>
+            {% else %}
+            <p class="text-xs text-slate-500">Belum ada riwayat pesanan.</p>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- MODAL KONFIRMASI PEMBAYARAN (QRIS / E-WALLET) -->
+  <div id="paymentModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl space-y-4">
+      <h3 class="text-lg font-bold text-slate-900" id="modalPayTitle">Pembayaran QRIS</h3>
+      <p class="text-xs text-slate-500">Selesaikan pembayaran Anda untuk memproses pesanan & mendapatkan nomor antrean pickup.</p>
+      <div class="p-4 bg-stone-50 rounded-2xl border border-stone-200">
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=DAPUR-INDIKA-UMKM-PAYMENT" alt="QRIS Code" class="mx-auto w-40 h-40 rounded-lg">
+        <p class="text-[11px] text-slate-500 mt-2">QR Code Standar Pembayaran Nasional / Instan</p>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="closePaymentModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700">
+          Batal
+        </button>
+        <button type="button" onclick="submitCheckoutForm()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+          Konfirmasi Sudah Bayar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function selectProduct(id) {
+      document.getElementById('orderProductSelect').value = id;
+      document.getElementById('orderFormSection').scrollIntoView({ behavior: 'smooth' });
+    }
+    function toggleAddressField(isDelivery) {
+      const box = document.getElementById('deliveryAddressBox');
+      if (isDelivery) {
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+    function openPaymentModal() {
+      const selectedMethod = document.querySelector('input[name="payment_method"]:checked').value;
+      document.getElementById('modalPayTitle').innerText = 'Pembayaran ' + selectedMethod;
+      document.getElementById('paymentModal').classList.remove('hidden');
+      document.getElementById('paymentModal').classList.add('flex');
+    }
+    function closePaymentModal() {
+      document.getElementById('paymentModal').classList.add('hidden');
+      document.getElementById('paymentModal').classList.remove('flex');
+    }
+    function submitCheckoutForm() {
+      document.getElementById('checkoutForm').submit();
+    }
+  </script>
+</body>
+</html>

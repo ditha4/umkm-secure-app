@@ -1,0 +1,29 @@
+services:
+  umkm-web:
+    build: .
+    container_name: umkm_dapur_indika_secure
+    ports:
+      - "8080:5000"
+    # Secret TIDAK ditulis di sini. Isi file .env (salin dari .env.example).
+    environment:
+      - FLASK_SECRET_KEY=${FLASK_SECRET_KEY:-}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin_indika}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@umkm.id}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - DEMO_USER_PASSWORD=${DEMO_USER_PASSWORD:-}
+      - DATABASE_PATH=/app/data/umkm_secure.db
+    volumes:
+      - umkm_data:/app/data
+      - umkm_uploads:/app/static/uploads
+    read_only: true          # filesystem container read-only
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  umkm_data:
+  umkm_uploads:

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>403 Access Denied | Zero Trust RBAC</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex items-center justify-center p-4 font-sans">
+  <div class="max-w-md w-full bg-slate-900 border border-red-500/40 rounded-3xl p-8 text-center shadow-2xl">
+    <div class="w-14 h-14 rounded-2xl bg-red-500/20 text-red-400 flex items-center justify-center mx-auto text-2xl font-bold mb-4">403</div>
+    <h1 class="text-2xl font-bold text-red-400">ACCESS DENIED</h1>
+    <p class="text-sm text-slate-300 mt-2">
+      Pelanggaran Kebijakan <strong>Role-Based Access Control (RBAC)</strong>. Akun Anda berstatus <code>USER</code> (Least Privilege) dan tidak diizinkan mengakses halaman <code>/admin</code>.
+    </p>
+    <p class="text-xs text-amber-300 mt-3 bg-amber-500/10 border border-amber-500/20 p-2.5 rounded-xl">
+      Insiden ini telah dicatat secara otomatis ke dalam Zero Trust Security Audit Log.
+    </p>
+    <a href="{{ url_for('user_dashboard') }}" class="mt-6 inline-block px-5 py-2.5 rounded-xl bg-white text-slate-900 font-semibold text-sm">
+      Kembali ke Dashboard Pelanggan
+    </a>
+  </div>
+</body>
+</html>
